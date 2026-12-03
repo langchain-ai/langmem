@@ -32,7 +32,7 @@ def create_manage_memory_tool(
     "4. Identify that an existing MEMORY is incorrect or outdated.\n",
     schema: typing.Type = str,
     actions_permitted: typing.Optional[
-        tuple[typing.Literal["create", "update", "delete"], ...]
+        typing.Sequence[typing.Literal["create", "update", "delete"]]
     ] = ("create", "update", "delete"),
     store: typing.Optional[BaseStore] = None,
     name: str = "manage_memory",
@@ -263,6 +263,7 @@ def create_manage_memory_tool(
     namespacer = utils.NamespaceTemplate(namespace)
     if not actions_permitted:
         raise ValueError("actions_permitted cannot be empty")
+    actions_permitted = tuple(actions_permitted)
     action_type = typing.Literal[actions_permitted]
 
     default_action = "create" if "create" in actions_permitted else actions_permitted[0]
