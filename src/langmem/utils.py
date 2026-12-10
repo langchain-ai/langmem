@@ -2,12 +2,11 @@ import re
 import typing
 import uuid
 
-import orjson
 from langchain_core.messages import AnyMessage
 from langchain_core.messages.utils import merge_message_runs
 from langchain_core.runnables import RunnableConfig
 from langgraph.utils.config import get_config
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from langmem import errors
 
@@ -248,5 +247,8 @@ def get_prompt_extraction_schema(
     return OptimizedPromptOutput
 
 
+_JSON_ADAPTER = TypeAdapter(typing.Any)
+
+
 def dumps(obj: typing.Any) -> str:
-    return orjson.dumps(obj).decode("utf-8")
+    return _JSON_ADAPTER.dump_json(obj).decode("utf-8")
