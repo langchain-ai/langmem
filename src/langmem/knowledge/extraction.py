@@ -1343,11 +1343,17 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
         result = self._coerce_item(
             self.store.get(namespace, key, refresh_ttl=refresh_ttl)
         )
-        if key == "default" and not result:
+        if key == "default" and not result and self.default_factory is not None:
             default = self.default_factory(ensure_config(config))
             coerced = self._coerce_default(default, self.schemas)
             now = datetime.datetime.now(datetime.timezone.utc)
-            return Item(namespace, "default", coerced, created_at=now, updated_at=now)
+            return Item(
+                namespace=namespace,
+                key="default",
+                value=coerced,
+                created_at=now,
+                updated_at=now,
+            )
         return result
 
     def search(
@@ -1503,11 +1509,17 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
         """
         namespace = self.get_namespace(config)
         it = await self.store.aget(namespace, key, refresh_ttl=refresh_ttl)
-        if it is None and key == "default":
+        if it is None and key == "default" and self.default_factory is not None:
             default = self.default_factory(ensure_config(config))
             coerced = self._coerce_default(default, self.schemas)
             now = datetime.datetime.now(datetime.timezone.utc)
-            return Item(namespace, "default", coerced, created_at=now, updated_at=now)
+            return Item(
+                namespace=namespace,
+                key="default",
+                value=coerced,
+                created_at=now,
+                updated_at=now,
+            )
         return self._coerce_item(it)
 
     async def asearch(
