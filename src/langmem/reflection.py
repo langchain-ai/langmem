@@ -140,6 +140,14 @@ def ReflectionExecutor(
         return LocalReflectionExecutor(reflector, store)
 
 
+def _resolve_thread_id(
+    config: RunnableConfig, thread_id: str | uuid.UUID | None
+) -> str | None:
+    if thread_id is SENTINEL:
+        thread_id = config.get(CONF, {}).get("thread_id")
+    return str(thread_id) if thread_id is not None else None
+
+
 class RemoteReflectionExecutor:
     """Handles remote reflection tasks via LangGraph client."""
 
@@ -167,18 +175,11 @@ class RemoteReflectionExecutor:
         after_seconds: int = 0,
         thread_id: Optional[typing.Union[str, uuid.UUID]] = SENTINEL,  # type: ignore[arg-type]
     ) -> Future:
-        config = config or get_config()
-        if thread_id is SENTINEL and CONF in config and "thread_id" in config[CONF]:
-            thread_id = config["configurable"]["thread_id"]
+        if config is None:
+            config = get_config()
+        resolved_thread_id = _resolve_thread_id(config, thread_id)
 
         def task(thread_id: str | None):
-            if (
-                not thread_id
-                and "configurable" in config
-                and "thread_id" in config["configurable"]
-            ):
-                thread_id = config["configurable"]["thread_id"]
-
             self._client.runs.create(
                 thread_id=thread_id,  # type: ignore
                 assistant_id=self._assistant_id,
@@ -195,7 +196,7 @@ class RemoteReflectionExecutor:
             )
             return None
 
-        return self._executor.submit(task, str(thread_id) if thread_id else None)
+        return self._executor.submit(task, resolved_thread_id)
 
     def search(
         self,
@@ -280,18 +281,15 @@ class LocalReflectionExecutor:
         thread_id: Optional[typing.Union[str, uuid.UUID]] = SENTINEL,  # type: ignore[arg-type]
     ) -> Future:
         try:
-            config = config or get_config()
+            if config is None:
+                config = get_config()
         except RuntimeError as e:
             raise ValueError(
                 "Could not find configurable context. Please ensure you call "
                 "executor.submit() within a LangGraph node or entrypoint"
                 " OR provide a config explicitly via executor.submit(..., config=config)."
             ) from e
-        if thread_id is SENTINEL:
-            if CONF in config and "thread_id" in config[CONF]:
-                thread_id = config["configurable"]["thread_id"]
-        elif thread_id:
-            thread_id = str(thread_id)
+        thread_id = _resolve_thread_id(config, thread_id)
         if self._store is None:
             with self._store_lock:
                 if self._store is None:
@@ -304,7 +302,6 @@ class LocalReflectionExecutor:
                             "ReflectionExecutor could not resolve store to persist memories to."
                             " Please initialize the store with ReflectionExecutor(my_memory_manager, store=your_base_store)."
                         ) from None
-        thread_id = typing.cast(typing.Optional[str], thread_id)
         if thread_id in self._pending_tasks:
             existing = self._pending_tasks.get(thread_id)
             if existing:
