@@ -1,7 +1,10 @@
 import asyncio
+import contextlib
 import datetime
+import threading
 import typing
 import uuid
+import weakref
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
@@ -893,6 +896,12 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
             self.query_gen = self.query_model.bind_tools(
                 [self.search_tool], tool_choice="any"
             )
+        self._async_locks: weakref.WeakKeyDictionary[
+            asyncio.AbstractEventLoop,
+            dict[tuple[int, tuple[str, ...]], list[typing.Any]],
+        ] = weakref.WeakKeyDictionary()
+        self._sync_locks: dict[tuple[int, tuple[str, ...]], list[typing.Any]] = {}
+        self._sync_locks_guard = threading.Lock()
 
     @property
     def store(self) -> BaseStore:
@@ -1003,6 +1012,46 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
         )[:query_limit]
         return {MemoryStoreManager._stable_id(item): item for item in sorted_results}
 
+    @contextlib.asynccontextmanager
+    async def _namespace_alock(
+        self, store: BaseStore, namespace: tuple[str, ...]
+    ) -> typing.AsyncIterator[None]:
+        loop = asyncio.get_running_loop()
+        locks = self._async_locks.setdefault(loop, {})
+        key = (id(store), namespace)
+        entry = locks.get(key)
+        if entry is None:
+            entry = [asyncio.Lock(), 0]
+            locks[key] = entry
+        entry[1] += 1
+        try:
+            async with entry[0]:
+                yield
+        finally:
+            entry[1] -= 1
+            if entry[1] == 0:
+                locks.pop(key, None)
+
+    @contextlib.contextmanager
+    def _namespace_lock(
+        self, store: BaseStore, namespace: tuple[str, ...]
+    ) -> typing.Iterator[None]:
+        key = (id(store), namespace)
+        with self._sync_locks_guard:
+            entry = self._sync_locks.get(key)
+            if entry is None:
+                entry = [threading.Lock(), 0]
+                self._sync_locks[key] = entry
+            entry[1] += 1
+        try:
+            with entry[0]:
+                yield
+        finally:
+            with self._sync_locks_guard:
+                entry[1] -= 1
+                if entry[1] == 0:
+                    self._sync_locks.pop(key, None)
+
     async def ainvoke(
         self,
         input: MemoryStoreManagerInput,
@@ -1011,6 +1060,17 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
     ) -> list[dict]:
         store = self.store
         namespace = self.namespace(config)
+        async with self._namespace_alock(store, namespace):
+            return await self._ainvoke_locked(store, namespace, input, config, **kwargs)
+
+    async def _ainvoke_locked(
+        self,
+        store: BaseStore,
+        namespace: tuple[str, ...],
+        input: MemoryStoreManagerInput,
+        config: typing.Optional[RunnableConfig] = None,
+        **kwargs: typing.Any,
+    ) -> list[dict]:
 
         if self.query_gen:
             convo = utils.get_conversation(input["messages"])
@@ -1144,6 +1204,17 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
     ) -> list[dict]:
         store = self.store
         namespace = self.namespace(config)
+        with self._namespace_lock(store, namespace):
+            return self._invoke_locked(store, namespace, input, config, **kwargs)
+
+    def _invoke_locked(
+        self,
+        store: BaseStore,
+        namespace: tuple[str, ...],
+        input: MemoryStoreManagerInput,
+        config: typing.Optional[RunnableConfig] = None,
+        **kwargs: typing.Any,
+    ) -> list[dict]:
         convo = utils.get_conversation(input["messages"])
 
         with get_executor_for_config(config) as executor:
