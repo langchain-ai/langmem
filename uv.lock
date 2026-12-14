@@ -3,7 +3,8 @@ revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.12' and sys_platform == 'emscripten'",
-    "python_full_version == '3.11.*' or (python_full_version >= '3.12' and sys_platform != 'emscripten')",
+    "(python_full_version >= '3.11.5' and python_full_version < '3.12') or (python_full_version >= '3.12' and sys_platform != 'emscripten')",
+    "python_full_version >= '3.11' and python_full_version < '3.11.5'",
     "python_full_version < '3.11'",
 ]
 
@@ -1441,24 +1442,24 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "markdown-callouts", marker = "python_full_version >= '3.11'" },
-    { name = "markdown-include", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs-autorefs", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs-exclude", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs-git-committers-plugin-2", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs-material", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs-minify-plugin", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs-redirects", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocs-rss-plugin", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocstrings", marker = "python_full_version >= '3.11'" },
-    { name = "mkdocstrings-python", marker = "python_full_version >= '3.11'" },
-    { name = "nbconvert", marker = "python_full_version >= '3.11'" },
-    { name = "nbformat", marker = "python_full_version >= '3.11'" },
+    { name = "markdown-callouts", marker = "python_full_version >= '3.11.5'" },
+    { name = "markdown-include", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs-autorefs", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs-exclude", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs-git-committers-plugin-2", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs-material", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs-minify-plugin", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs-redirects", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocs-rss-plugin", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocstrings", marker = "python_full_version >= '3.11.5'" },
+    { name = "mkdocstrings-python", marker = "python_full_version >= '3.11.5'" },
+    { name = "nbconvert", marker = "python_full_version >= '3.11.5'" },
+    { name = "nbformat", marker = "python_full_version >= '3.11.5'" },
 ]
 
 [package.group-requires-python]
-docs = ">=3.11"
+docs = ">=3.11.5"
 
 [package.metadata]
 requires-dist = [
@@ -1485,20 +1486,20 @@ dev = [
     { name = "ruff", specifier = ">=0.12.12" },
 ]
 docs = [
-    { name = "markdown-callouts", marker = "python_full_version >= '3.11'", specifier = ">=0.4.0" },
-    { name = "markdown-include", marker = "python_full_version >= '3.11'", specifier = ">=0.8.1" },
-    { name = "mkdocs", marker = "python_full_version >= '3.11'", specifier = ">=1.6.1" },
-    { name = "mkdocs-autorefs", marker = "python_full_version >= '3.11'", specifier = ">=1.3.0" },
-    { name = "mkdocs-exclude", marker = "python_full_version >= '3.11'", specifier = ">=1.0.2" },
-    { name = "mkdocs-git-committers-plugin-2", marker = "python_full_version >= '3.11'", specifier = ">=2.5.0" },
-    { name = "mkdocs-material", marker = "python_full_version >= '3.11'", specifier = ">=9.6.1" },
-    { name = "mkdocs-minify-plugin", marker = "python_full_version >= '3.11'", specifier = ">=0.8.0" },
-    { name = "mkdocs-redirects", marker = "python_full_version >= '3.11'", specifier = ">=1.2.2" },
-    { name = "mkdocs-rss-plugin", marker = "python_full_version >= '3.11'", specifier = ">=1.17.1" },
-    { name = "mkdocstrings", marker = "python_full_version >= '3.11'", specifier = ">=0.27.0" },
-    { name = "mkdocstrings-python", marker = "python_full_version >= '3.11'", specifier = ">=1.13.0" },
-    { name = "nbconvert", marker = "python_full_version >= '3.11'", specifier = ">=7.16.6" },
-    { name = "nbformat", marker = "python_full_version >= '3.11'", specifier = ">=5.10.4" },
+    { name = "markdown-callouts", marker = "python_full_version >= '3.11.5'", specifier = ">=0.4.0" },
+    { name = "markdown-include", marker = "python_full_version >= '3.11.5'", specifier = ">=0.8.1" },
+    { name = "mkdocs", marker = "python_full_version >= '3.11.5'", specifier = ">=1.6.1" },
+    { name = "mkdocs-autorefs", marker = "python_full_version >= '3.11.5'", specifier = ">=1.3.0" },
+    { name = "mkdocs-exclude", marker = "python_full_version >= '3.11.5'", specifier = ">=1.0.2" },
+    { name = "mkdocs-git-committers-plugin-2", marker = "python_full_version >= '3.11.5'", specifier = ">=2.5.0" },
+    { name = "mkdocs-material", marker = "python_full_version >= '3.11.5'", specifier = ">=9.6.1" },
+    { name = "mkdocs-minify-plugin", marker = "python_full_version >= '3.11.5'", specifier = ">=0.8.0" },
+    { name = "mkdocs-redirects", marker = "python_full_version >= '3.11.5'", specifier = ">=1.2.2" },
+    { name = "mkdocs-rss-plugin", marker = "python_full_version >= '3.11.5'", specifier = ">=1.17.1" },
+    { name = "mkdocstrings", marker = "python_full_version >= '3.11.5'", specifier = ">=0.27.0" },
+    { name = "mkdocstrings-python", marker = "python_full_version >= '3.11.5'", specifier = ">=1.13.0" },
+    { name = "nbconvert", marker = "python_full_version >= '3.11.5'", specifier = ">=7.16.6" },
+    { name = "nbformat", marker = "python_full_version >= '3.11.5'", specifier = ">=5.10.4" },
 ]
 
 [[package]]
@@ -3129,11 +3130,11 @@ wheels = [
 
 [[package]]
 name = "soupsieve"
-version = "2.9.2"
+version = "4.1.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/69/99/a6ca3beb3ccacb41fb3321d8a60e5566f9e6467601ef8eba6a17e1b89778/soupsieve-2.9.2.tar.gz", hash = "sha256:4a55d8cf158a9c2e587fa4922f1bbb91d68ac829e2d6f25403a85747c71daf74", size = 122445, upload-time = "2026-08-07T00:57:24.801Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6a/1a/6be7f2948e3451db491bda7a8aaa4838d93c41953a3bc450ddba343b2038/soupsieve-4.1.5.tar.gz", hash = "sha256:ecf116ecab8a6e45683751760e7b0808a830695ee0323ccb297bb25cb2f40646", size = 193121, upload-time = "2026-12-12T18:35:43.733Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/eb/dc/ad025c1ee131eba60c69f4dd5779b18fcf1e6b21a343e2162a84d5d133c7/soupsieve-2.9.2-py3-none-any.whl", hash = "sha256:8089a26fd974ca7a1f30276d3d8492ab266ab15af581642dfe8aa162e0c1c823", size = 37370, upload-time = "2026-08-07T00:57:23.524Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/3b/91a60d8304276888a5f4cbf0430de9d8fe68e5ac15e0721f858d368c4011/soupsieve-4.1.5-py3-none-any.whl", hash = "sha256:dc826c879da19a5f4bac5bc326dbf02972eaae9fb63da33737ffa176112e073e", size = 62697, upload-time = "2026-12-12T18:35:42.488Z" },
 ]
 
 [[package]]
