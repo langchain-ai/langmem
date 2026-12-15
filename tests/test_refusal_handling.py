@@ -99,6 +99,31 @@ async def test_memory_manager_skips_refusal_and_keeps_existing(use_async: bool):
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_memory_manager_refusal_during_patch_keeps_existing(use_async: bool):
+    # An invalid extraction triggers trustcall's patch node; a refusal there is
+    # the path that used to raise AttributeError: 'ExtractionState' object has
+    # no attribute 'tool_call_id'.
+    model = ScriptedChatModel(
+        responses=[
+            _tool_message("Memory", {}, "call-1"),
+            _refusal_message(),
+        ]
+    )
+    manager = create_memory_manager(model)
+    payload = {
+        "messages": [HumanMessage(content="I like tea.")],
+        "existing": [("memory-1", "Memory", {"content": "existing memory"})],
+    }
+
+    result = await manager.ainvoke(payload) if use_async else manager.invoke(payload)
+
+    assert [(memory.id, memory.content) for memory in result] == [
+        ("memory-1", {"content": "existing memory"})
+    ]
+
+
+@pytest.mark.anyio
 async def test_memory_store_manager_refusal_does_not_empty_store():
     store = InMemoryStore()
     namespace = ("memories", "user-1")
