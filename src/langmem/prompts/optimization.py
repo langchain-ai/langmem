@@ -333,8 +333,9 @@ class MultiPromptOptimizer(
                         )
                     return self
 
-            classifier = create_extractor(
-                self.model, tools=[Classify], tool_choice="Classify"
+            classifier = utils.with_refusal_check(
+                create_extractor(self.model, tools=[Classify], tool_choice="Classify"),
+                operation="prompt classification",
             )
             prompt_joined_content = "".join(
                 f"{p['name']}: {p['prompt']}\n" for p in prompts
@@ -420,8 +421,9 @@ Return JSON with "which": [...], listing the names of prompts that need updates.
                         )
                     return self
 
-            classifier = create_extractor(
-                self.model, tools=[Classify], tool_choice="Classify"
+            classifier = utils.with_refusal_check(
+                create_extractor(self.model, tools=[Classify], tool_choice="Classify"),
+                operation="prompt classification",
             )
             prompt_joined_content = "".join(
                 f"{p['name']}: {p['prompt']}\n" for p in prompts

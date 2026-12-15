@@ -75,8 +75,11 @@ class MetaPromptOptimizer(Runnable[prompt_types.OptimizerInput, str]):
         )
 
         # Initialize chains once
-        self.reflect_chain = create_extractor(
-            model, tools=[self.think, self.critique], tool_choice="any"
+        self.reflect_chain = utils.with_refusal_check(
+            create_extractor(
+                model, tools=[self.think, self.critique], tool_choice="any"
+            ),
+            operation="prompt optimization",
         )
 
     @staticmethod
@@ -251,11 +254,19 @@ class MetaPromptOptimizer(Runnable[prompt_types.OptimizerInput, str]):
 
     def _get_extractors(self, model: str | BaseChatModel, current_prompt: str) -> tuple:
         schema_tool = utils.get_prompt_extraction_schema(current_prompt)
-        any_chain = create_extractor(
-            model, tools=[self.think, self.critique, schema_tool], tool_choice="any"
+        any_chain = utils.with_refusal_check(
+            create_extractor(
+                model,
+                tools=[self.think, self.critique, schema_tool],
+                tool_choice="any",
+            ),
+            operation="prompt optimization",
         )
-        final_chain = create_extractor(
-            model, tools=[schema_tool], tool_choice="OptimizedPromptOutput"
+        final_chain = utils.with_refusal_check(
+            create_extractor(
+                model, tools=[schema_tool], tool_choice="OptimizedPromptOutput"
+            ),
+            operation="prompt optimization",
         )
         return any_chain, final_chain
 

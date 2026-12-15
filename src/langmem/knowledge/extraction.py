@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+import logging
 import typing
 import uuid
 
@@ -25,8 +26,10 @@ from pydantic import BaseModel, Field
 from trustcall import create_extractor
 from typing_extensions import TypedDict
 
-from langmem import utils
+from langmem import errors, utils
 from langmem.knowledge.tools import create_search_memory_tool
+
+logger = logging.getLogger(__name__)
 
 ## LangGraph Tools
 
@@ -158,7 +161,10 @@ def create_thread_extractor(
     if schema is None:
         schema = SummarizeThread
 
-    extractor = create_extractor(model, tools=[schema], tool_choice="any")
+    extractor = utils.with_refusal_check(
+        create_extractor(model, tools=[schema], tool_choice="any"),
+        operation="thread extraction",
+    )
 
     template = ChatPromptTemplate.from_messages(
         [
@@ -250,13 +256,16 @@ class MemoryManager(Runnable[MemoryState, list[ExtractedMemory]]):
         # Track external memory IDs (those passed in from outside)
         external_ids = {mem_id for mem_id, _, _ in prepared_existing}
 
-        extractor = create_extractor(
-            self.model,
-            tools=list(self.schemas),
-            enable_inserts=self.enable_inserts,
-            enable_updates=self.enable_updates,
-            enable_deletes=self.enable_deletes,
-            existing_schema_policy=False,
+        extractor = utils.with_refusal_check(
+            create_extractor(
+                self.model,
+                tools=list(self.schemas),
+                enable_inserts=self.enable_inserts,
+                enable_updates=self.enable_updates,
+                enable_deletes=self.enable_deletes,
+                existing_schema_policy=False,
+            ),
+            operation="memory extraction",
         )
         # initial payload uses the full prepared_existing list
         payload = {"messages": prepared_messages, "existing": prepared_existing}
@@ -265,15 +274,24 @@ class MemoryManager(Runnable[MemoryState, list[ExtractedMemory]]):
 
         for i in range(max_steps):
             if i == 1:
-                extractor = create_extractor(
-                    self.model,
-                    tools=list(self.schemas) + [Done],
-                    enable_inserts=self.enable_inserts,
-                    enable_updates=self.enable_updates,
-                    enable_deletes=self.enable_deletes,
-                    existing_schema_policy=False,
+                extractor = utils.with_refusal_check(
+                    create_extractor(
+                        self.model,
+                        tools=list(self.schemas) + [Done],
+                        enable_inserts=self.enable_inserts,
+                        enable_updates=self.enable_updates,
+                        enable_deletes=self.enable_deletes,
+                        existing_schema_policy=False,
+                    ),
+                    operation="memory extraction",
                 )
-            response = await extractor.ainvoke(payload, config=config)
+            try:
+                response = await extractor.ainvoke(payload, config=config)
+            except errors.ModelRefusalError as exc:
+                logger.warning("Skipping memory extraction: %s", exc)
+                for mem_id, _, mem in prepared_existing:
+                    results.setdefault(mem_id, mem)
+                break
             is_done = False
             step_results = {}
             for r, rmeta in zip(response["responses"], response["response_metadata"]):
@@ -354,13 +372,16 @@ class MemoryManager(Runnable[MemoryState, list[ExtractedMemory]]):
         # Track external memory IDs (those passed in from outside)
         external_ids = {mem_id for mem_id, _, _ in prepared_existing}
 
-        extractor = create_extractor(
-            self.model,
-            tools=list(self.schemas),
-            enable_inserts=self.enable_inserts,
-            enable_updates=self.enable_updates,
-            enable_deletes=self.enable_deletes,
-            existing_schema_policy=False,
+        extractor = utils.with_refusal_check(
+            create_extractor(
+                self.model,
+                tools=list(self.schemas),
+                enable_inserts=self.enable_inserts,
+                enable_updates=self.enable_updates,
+                enable_deletes=self.enable_deletes,
+                existing_schema_policy=False,
+            ),
+            operation="memory extraction",
         )
         payload = {"messages": prepared_messages, "existing": prepared_existing}
         # Use a dict to record the latest update for each memory id.
@@ -368,15 +389,24 @@ class MemoryManager(Runnable[MemoryState, list[ExtractedMemory]]):
 
         for i in range(max_steps):
             if i == 1:
-                extractor = create_extractor(
-                    self.model,
-                    tools=list(self.schemas) + [Done],
-                    enable_inserts=self.enable_inserts,
-                    enable_updates=self.enable_updates,
-                    enable_deletes=self.enable_deletes,
-                    existing_schema_policy=False,
+                extractor = utils.with_refusal_check(
+                    create_extractor(
+                        self.model,
+                        tools=list(self.schemas) + [Done],
+                        enable_inserts=self.enable_inserts,
+                        enable_updates=self.enable_updates,
+                        enable_deletes=self.enable_deletes,
+                        existing_schema_policy=False,
+                    ),
+                    operation="memory extraction",
                 )
-            response = extractor.invoke(payload, config=config)
+            try:
+                response = extractor.invoke(payload, config=config)
+            except errors.ModelRefusalError as exc:
+                logger.warning("Skipping memory extraction: %s", exc)
+                for mem_id, _, mem in prepared_existing:
+                    results.setdefault(mem_id, mem)
+                break
             is_done = False
             step_results: dict[str, BaseModel] = {}
             for r, rmeta in zip(response["responses"], response["response_metadata"]):

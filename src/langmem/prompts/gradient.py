@@ -147,20 +147,29 @@ class GradientPromptOptimizer(Runnable[GradientOptimizerInput, str]):
             """
             return ""
 
-        self.just_think_chain = create_extractor(
-            model,
-            tools=[think, critique],
-            tool_choice="any",
+        self.just_think_chain = utils.with_refusal_check(
+            create_extractor(
+                model,
+                tools=[think, critique],
+                tool_choice="any",
+            ),
+            operation="prompt optimization",
         )
-        self.any_chain = create_extractor(
-            model,
-            tools=[think, critique, recommend],
-            tool_choice="any",
+        self.any_chain = utils.with_refusal_check(
+            create_extractor(
+                model,
+                tools=[think, critique, recommend],
+                tool_choice="any",
+            ),
+            operation="prompt optimization",
         )
-        self.final_chain = create_extractor(
-            model,
-            tools=[recommend],
-            tool_choice="recommend",
+        self.final_chain = utils.with_refusal_check(
+            create_extractor(
+                model,
+                tools=[recommend],
+                tool_choice="recommend",
+            ),
+            operation="prompt optimization",
         )
 
     async def _areact_agent(self, inputs: str) -> Any:
@@ -253,10 +262,13 @@ class GradientPromptOptimizer(Runnable[GradientOptimizerInput, str]):
         Uses a specialized extractor with a schema tool to parse the improved prompt.
         """
         schema = utils.get_prompt_extraction_schema(current_prompt)
-        extractor = create_extractor(
-            self.model,
-            tools=[schema],
-            tool_choice="OptimizedPromptOutput",
+        extractor = utils.with_refusal_check(
+            create_extractor(
+                self.model,
+                tools=[schema],
+                tool_choice="OptimizedPromptOutput",
+            ),
+            operation="prompt optimization",
         )
         prompt_input = self._config["metaprompt"].format(
             current_prompt=current_prompt,
@@ -276,10 +288,13 @@ class GradientPromptOptimizer(Runnable[GradientOptimizerInput, str]):
     ) -> str:
         """Sync version of the final update step."""
         schema = utils.get_prompt_extraction_schema(current_prompt)
-        extractor = create_extractor(
-            self.model,
-            tools=[schema],
-            tool_choice="OptimizedPromptOutput",
+        extractor = utils.with_refusal_check(
+            create_extractor(
+                self.model,
+                tools=[schema],
+                tool_choice="OptimizedPromptOutput",
+            ),
+            operation="prompt optimization",
         )
         prompt_input = self._config["metaprompt"].format(
             current_prompt=current_prompt,
