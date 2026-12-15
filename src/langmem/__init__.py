@@ -1,3 +1,4 @@
+from langmem.errors import ModelRefusalError
 from langmem.knowledge import (
     create_manage_memory_tool,
     create_memory_manager,
@@ -24,4 +25,5 @@ __all__ = [
     "create_memory_searcher",
     "ReflectionExecutor",
     "Prompt",
+    "ModelRefusalError",
 ]

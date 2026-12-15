@@ -2,9 +2,12 @@ import re
 import typing
 import uuid
 
-from langchain_core.messages import AnyMessage
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import AnyMessage, BaseMessage
 from langchain_core.messages.utils import merge_message_runs
-from langchain_core.runnables import RunnableConfig
+from langchain_core.outputs import LLMResult
+from langchain_core.runnables import Runnable, RunnableConfig
+from langchain_core.runnables.config import merge_configs
 from langgraph.utils.config import get_config
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
@@ -92,6 +95,152 @@ class NamespaceTemplate:
 
 def _get_key(ns: str):
     return ns.strip(r"{}") if isinstance(ns, str) and ns.startswith("{") else None
+
+
+class RefusalDetails(typing.NamedTuple):
+    """Provider-agnostic refusal metadata."""
+
+    category: str | None
+    explanation: str | None
+
+
+def _get_refusal_details(
+    metadata: typing.Mapping[str, typing.Any],
+) -> RefusalDetails | None:
+    stop_reason = (
+        metadata.get("stop_reason")
+        or metadata.get("finish_reason")
+        or metadata.get("normalized_finish_reason")
+    )
+    if stop_reason != "refusal":
+        return None
+    details = metadata.get("stop_details") or {}
+    if isinstance(details, typing.Mapping):
+        category = details.get("category")
+        explanation = details.get("explanation")
+    else:
+        category = getattr(details, "category", None)
+        explanation = getattr(details, "explanation", None)
+    return RefusalDetails(category=category, explanation=explanation)
+
+
+def get_refusal_details(message: typing.Any) -> RefusalDetails | None:
+    """Return refusal details when ``message`` reports a model refusal."""
+    if not isinstance(message, BaseMessage):
+        return None
+    return _get_refusal_details(message.response_metadata or {})
+
+
+def find_refusal(
+    outputs: typing.Mapping[str, typing.Any] | None,
+) -> RefusalDetails | None:
+    """Return the first refusal found in an extractor's output messages."""
+    if not isinstance(outputs, typing.Mapping):
+        return None
+    for message in reversed(outputs.get("messages") or []):
+        details = get_refusal_details(message)
+        if details is not None:
+            return details
+    return None
+
+
+class RefusalCaptureHandler(BaseCallbackHandler):
+    """Capture the first refusal reported by a model call.
+
+    Trustcall can discard the original AIMessage while it builds an extraction
+    result. Listening to the model callback preserves the refusal metadata even
+    when that happens.
+    """
+
+    def __init__(self) -> None:
+        self.refusal: RefusalDetails | None = None
+
+    def on_llm_end(self, response: LLMResult, **kwargs: typing.Any) -> None:
+        if self.refusal is not None:
+            return
+        for generation_group in response.generations:
+            for generation in generation_group:
+                details = get_refusal_details(getattr(generation, "message", None))
+                if details is not None:
+                    self.refusal = details
+                    return
+        self.refusal = _get_refusal_details(response.llm_output or {})
+
+
+def _model_refusal_error(
+    details: RefusalDetails, operation: str
+) -> errors.ModelRefusalError:
+    return errors.ModelRefusalError(
+        operation=operation,
+        category=details.category,
+        explanation=details.explanation,
+    )
+
+
+class RefusalCheckedRunnable(Runnable[typing.Any, typing.Any]):
+    """Wrap an extractor so a model refusal fails with a clear error.
+
+    Normal responses are returned unchanged. The wrapper only inspects refusal
+    metadata, either from the extractor output or from the model callback when
+    trustcall dropped it.
+    """
+
+    def __init__(
+        self, runnable: Runnable[typing.Any, typing.Any], *, operation: str
+    ) -> None:
+        self._runnable = runnable
+        self._operation = operation
+
+    def invoke(
+        self,
+        input: typing.Any,
+        config: RunnableConfig | None = None,
+        **kwargs: typing.Any,
+    ) -> typing.Any:
+        capture = RefusalCaptureHandler()
+        try:
+            result = self._runnable.invoke(
+                input,
+                config=merge_configs(config, {"callbacks": [capture]}),
+                **kwargs,
+            )
+        except Exception as exc:
+            if capture.refusal is not None:
+                raise _model_refusal_error(capture.refusal, self._operation) from exc
+            raise
+        details = capture.refusal or find_refusal(result)
+        if details is not None:
+            raise _model_refusal_error(details, self._operation)
+        return result
+
+    async def ainvoke(
+        self,
+        input: typing.Any,
+        config: RunnableConfig | None = None,
+        **kwargs: typing.Any,
+    ) -> typing.Any:
+        capture = RefusalCaptureHandler()
+        try:
+            result = await self._runnable.ainvoke(
+                input,
+                config=merge_configs(config, {"callbacks": [capture]}),
+                **kwargs,
+            )
+        except Exception as exc:
+            if capture.refusal is not None:
+                raise _model_refusal_error(capture.refusal, self._operation) from exc
+            raise
+        details = capture.refusal or find_refusal(result)
+        if details is not None:
+            raise _model_refusal_error(details, self._operation)
+        return result
+
+
+def with_refusal_check(
+    runnable: Runnable[typing.Any, typing.Any], *, operation: str
+) -> RefusalCheckedRunnable:
+    """Wrap an extractor with :class:`RefusalCheckedRunnable`."""
+    return RefusalCheckedRunnable(runnable, operation=operation)
 
 
 def get_conversation(messages: list, delimiter="\n\n"):
