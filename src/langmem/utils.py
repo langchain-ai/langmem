@@ -2,7 +2,7 @@ import re
 import typing
 import uuid
 
-from langchain_core.messages import AnyMessage
+from langchain_core.messages import AnyMessage, BaseMessage
 from langchain_core.messages.utils import merge_message_runs
 from langchain_core.runnables import RunnableConfig
 from langgraph.utils.config import get_config
@@ -133,31 +133,55 @@ def format_sessions(
     if not sessions:
         return ""
 
-    if isinstance(sessions, str):
-        sessions = [(sessions, "")]
-    elif isinstance(sessions, tuple) and isinstance(sessions[0], list):
-        sessions = [sessions]
+    def is_message(value: typing.Any) -> bool:
+        return isinstance(value, BaseMessage) or (
+            isinstance(value, dict) and "role" in value and "content" in value
+        )
+
+    def is_session(value: typing.Any) -> bool:
+        return isinstance(value, (list, tuple)) and all(
+            is_message(message) for message in value
+        )
+
+    def is_pair(value: typing.Any) -> bool:
+        # A session/feedback pair: the messages first, then feedback text, a
+        # feedback dict, or no feedback. A plain session is a list of
+        # messages, so its first element is a message, never a session.
+        return (
+            isinstance(value, (list, tuple))
+            and len(value) == 2
+            and (is_session(value[0]) or isinstance(value[0], str))
+            and (value[1] is None or isinstance(value[1], (str, dict)))
+        )
+
+    if isinstance(sessions, str) or is_pair(sessions):
+        sessions = [sessions]  # type: ignore[list-item]
     if not isinstance(sessions, list):
         raise ValueError(
             f"Expected list of session, feedback pairs, but got: {type(sessions)} {sessions}"
         )
+    if sessions and all(is_message(session_) for session_ in sessions):
+        # A flat list of messages is one session, not one session per message.
+        sessions = [sessions]  # type: ignore[list-item]
+
     collected = []
     for session_ in sessions:
-        if isinstance(session_, (list, tuple)) and len(session_) > 1:
-            collected.append((session_[0], session_[1]))
+        if is_pair(session_):
+            collected.append((session_[0], session_[1] or ""))
         else:
             collected.append((session_, ""))
 
     acc = []
-    ids_ = [uuid.uuid4().hex for _ in sessions]
+    ids_ = [uuid.uuid4().hex for _ in collected]
     for id_, (session, feedback) in zip(ids_, collected):
         if feedback:
             feedback = (
                 f"\n\nFeedback for session {id_}:\n<FEEDBACK>\n{feedback}\n</FEEDBACK>"
             )
-        acc.append(
-            f"<session_{id_}>\n{get_conversation(session)}{feedback}\n</session_{id_}>"
-        )
+        # A string session is already text. Passing it to get_conversation
+        # would read it as an iterable of one-character messages.
+        text = session if isinstance(session, str) else get_conversation(session)
+        acc.append(f"<session_{id_}>\n{text}{feedback}\n</session_{id_}>")
     return "\n\n".join(acc)
 
 
