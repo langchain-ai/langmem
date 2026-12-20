@@ -1,4 +1,3 @@
-import re
 import typing
 
 from langchain_core.messages import BaseMessage
@@ -43,7 +42,7 @@ def get_trajectory_clean(messages):
 def get_prompt_extraction_schema(
     original_prompt: str,
 ):
-    required_variables = set(re.findall(r"\{(.+?)\}", original_prompt, re.MULTILINE))
+    required_variables = utils._extract_template_vars(original_prompt)
     if required_variables:
         variables_str = ", ".join(f"{{{var}}}" for var in required_variables)
         prompt_description = (
