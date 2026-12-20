@@ -75,7 +75,7 @@ class NamespaceTemplate:
         except RuntimeError:
             config = {}
         if self.vars:
-            configurable = config["configurable"] if "configurable" in config else {}
+            configurable = config.get("configurable") or {}
             try:
                 return tuple(
                     configurable[self.vars[ix]] if ix in self.vars else ns  # type: ignore
@@ -91,7 +91,15 @@ class NamespaceTemplate:
 
 
 def _get_key(ns: str):
-    return ns.strip(r"{}") if isinstance(ns, str) and ns.startswith("{") else None
+    if isinstance(ns, str) and ns.startswith("{") and ns.endswith("}"):
+        key = ns[1:-1]
+        return key if key else None
+    return None
+
+
+def _extract_template_vars(text: str) -> set[str]:
+    unescaped = re.sub(r"\{\{|\}\}", "", text)
+    return set(re.findall(r"\{([^{}]+)\}", unescaped, re.MULTILINE))
 
 
 def get_conversation(messages: list, delimiter="\n\n"):
@@ -163,9 +171,13 @@ def format_sessions(
 
 def get_var_healer(vars: set[str] | str, all_required: bool = False):
     if isinstance(vars, str):
-        vars = set(re.findall(r"\{(.+?)\}", vars, re.MULTILINE))
+        vars = _extract_template_vars(vars)
     var_to_uuid = {f"{{{v}}}": uuid.uuid4().hex for v in vars}
     uuid_to_var = {v: k for k, v in var_to_uuid.items()}
+
+    strip_to_optimize_pattern = re.compile(
+        r"<TO_OPTIMIZE.*?>|</TO_OPTIMIZE>", re.MULTILINE | re.DOTALL
+    )
 
     def escape(input_string: str) -> str:
         result = re.sub(r"(?<!\{)\{(?!\{)", "{{", input_string)
@@ -173,14 +185,16 @@ def get_var_healer(vars: set[str] | str, all_required: bool = False):
         return result
 
     if not vars:
-        return escape
 
-    mask_pattern = re.compile("|".join(map(re.escape, var_to_uuid.keys())))
-    unmask_pattern = re.compile("|".join(map(re.escape, var_to_uuid.values())))
+        def escape_only(input_string: str) -> str:
+            return strip_to_optimize_pattern.sub("", escape(input_string))
 
-    strip_to_optimize_pattern = re.compile(
-        r"<TO_OPTIMIZE.*?>|</TO_OPTIMIZE>", re.MULTILINE | re.DOTALL
+        return escape_only
+
+    mask_pattern = re.compile(
+        r"(?<!\{)(?:" + "|".join(map(re.escape, var_to_uuid.keys())) + r")(?!\})"
     )
+    unmask_pattern = re.compile("|".join(map(re.escape, var_to_uuid.values())))
 
     def assert_all_required(input_string: str) -> str:
         if not all_required:
@@ -211,7 +225,7 @@ def get_var_healer(vars: set[str] | str, all_required: bool = False):
 def get_prompt_extraction_schema(
     original_prompt: str,
 ):
-    required_variables = set(re.findall(r"\{(.+?)\}", original_prompt, re.MULTILINE))
+    required_variables = _extract_template_vars(original_prompt)
     if required_variables:
         variables_str = ", ".join(f"{{{var}}}" for var in required_variables)
         prompt_description = (
