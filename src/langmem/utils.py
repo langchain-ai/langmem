@@ -64,9 +64,9 @@ class NamespaceTemplate:
 
         self.template = template if isinstance(template, tuple) else (template,)
         self.vars = {
-            ix: _get_key(ns)
+            ix: keys
             for ix, ns in enumerate(self.template)
-            if _get_key(ns) is not None
+            if (keys := _get_keys(ns))
         }
 
     def __call__(self, config: RunnableConfig | None = None):
@@ -78,7 +78,7 @@ class NamespaceTemplate:
             configurable = config["configurable"] if "configurable" in config else {}
             try:
                 return tuple(
-                    configurable[self.vars[ix]] if ix in self.vars else ns  # type: ignore
+                    _render_segment(ns, configurable) if ix in self.vars else ns
                     for ix, ns in enumerate(self.template)
                 )
             except KeyError as e:
@@ -90,8 +90,27 @@ class NamespaceTemplate:
             return self.template
 
 
-def _get_key(ns: str):
-    return ns.strip(r"{}") if isinstance(ns, str) and ns.startswith("{") else None
+_PLACEHOLDER_RE = re.compile(r"(?<!\{)\{([^{}]+)\}(?!\})")
+
+
+def _get_keys(ns: str) -> tuple[str, ...]:
+    """Placeholder names in a namespace segment, wherever they appear.
+
+    A segment such as ``"user-{user_id}"`` or ``"{user_id}-notes"`` is a
+    template just like a whole-segment ``"{user_id}"``; treating it as a
+    literal would silently share one namespace across every user.
+    Escaped ``{{...}}`` braces are not placeholders.
+    """
+    if not isinstance(ns, str):
+        return ()
+    return tuple(_PLACEHOLDER_RE.findall(ns))
+
+
+def _render_segment(ns: str, configurable: dict) -> str:
+    rendered = _PLACEHOLDER_RE.sub(
+        lambda match: str(configurable[match.group(1)]), ns
+    )
+    return rendered.replace("{{", "{").replace("}}", "}")
 
 
 def get_conversation(messages: list, delimiter="\n\n"):
