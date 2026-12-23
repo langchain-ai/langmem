@@ -294,6 +294,9 @@ def create_manage_memory_tool(
             await store.adelete(namespace, key=str(id))
             return f"Deleted memory {id}"
 
+        if content is None:
+            raise ValueError("Memory content is required for create and update.")
+
         id = id or uuid.uuid4()
         await store.aput(
             namespace,
@@ -327,6 +330,9 @@ def create_manage_memory_tool(
         if action == "delete":
             store.delete(namespace, key=str(id))
             return f"Deleted memory {id}"
+
+        if content is None:
+            raise ValueError("Memory content is required for create and update.")
 
         id = id or uuid.uuid4()
         store.put(
