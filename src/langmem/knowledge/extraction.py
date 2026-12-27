@@ -1371,7 +1371,10 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
                 If no TTL is specified, this argument is ignored.
 
         Returns:
-            List of items matching the search criteria.
+            List of items matching the search criteria. If a default is
+            configured, it is only returned when the namespace is empty;
+            later pages, filtered searches, and query misses return an
+            empty list instead.
 
         ???+ example "Examples"
             Basic filtering:
@@ -1405,15 +1408,27 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
                 refresh_ttl=refresh_ttl,
             )
         ]
-        if self.default_factory and not results:
-            default = self.default_factory(ensure_config(config))
-            coerced = self._coerce_default(default, self.schemas)
-            now = datetime.datetime.now(datetime.timezone.utc)
-            return [
-                SearchItem(
-                    namespace, "default", coerced, created_at=now, updated_at=now
-                )
-            ]
+        if (
+            self.default_factory
+            and not results
+            and offset == 0
+            and not filter
+            and limit > 0
+        ):  # only a first, unfiltered page of an empty namespace gets a default
+            # Later pages, filtered searches, and query misses must not
+            # re-materialize the factory default, and a stored "default"
+            # item must never be shadowed by a stale generated one.
+            stored_default = self.store.get(namespace, "default", refresh_ttl=False)
+            has_items = self.store.search(namespace, limit=1, refresh_ttl=False)
+            if stored_default is None and not has_items:
+                default = self.default_factory(ensure_config(config))
+                coerced = self._coerce_default(default, self.schemas)
+                now = datetime.datetime.now(datetime.timezone.utc)
+                return [
+                    SearchItem(
+                        namespace, "default", coerced, created_at=now, updated_at=now
+                    )
+                ]
         return results
 
     def put(
@@ -1532,7 +1547,10 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
                 If TTLConfig is not provided or no TTL is specified, this argument is ignored.
 
         Returns:
-            List of items matching the search criteria.
+            List of items matching the search criteria. If a default is
+            configured, it is only returned when the namespace is empty;
+            later pages, filtered searches, and query misses return an
+            empty list instead.
 
         ???+ example "Examples"
             Basic filtering:
@@ -1565,16 +1583,30 @@ class MemoryStoreManager(Runnable[MemoryStoreManagerInput, list[dict]]):
                 refresh_ttl=refresh_ttl,
             )
         ]
-        if self.default_factory and not results:
-            default = self.default_factory(ensure_config(config))
-            coerced = self._coerce_default(default, self.schemas)
-            now = datetime.datetime.now(datetime.timezone.utc)
-            # note that we don't actually put this in the store here!
-            return [
-                SearchItem(
-                    namespace, "default", coerced, created_at=now, updated_at=now
-                )
-            ]
+        if (
+            self.default_factory
+            and not results
+            and offset == 0
+            and not filter
+            and limit > 0
+        ):  # only a first, unfiltered page of an empty namespace gets a default
+            # Later pages, filtered searches, and query misses must not
+            # re-materialize the factory default, and a stored "default"
+            # item must never be shadowed by a stale generated one.
+            stored_default = await self.store.aget(
+                namespace, "default", refresh_ttl=False
+            )
+            has_items = await self.store.asearch(namespace, limit=1, refresh_ttl=False)
+            if stored_default is None and not has_items:
+                default = self.default_factory(ensure_config(config))
+                coerced = self._coerce_default(default, self.schemas)
+                now = datetime.datetime.now(datetime.timezone.utc)
+                # note that we don't actually put this in the store here!
+                return [
+                    SearchItem(
+                        namespace, "default", coerced, created_at=now, updated_at=now
+                    )
+                ]
         return results
 
     async def aput(
