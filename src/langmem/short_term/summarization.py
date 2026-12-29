@@ -6,6 +6,7 @@ from langchain_core.language_models import LanguageModelLike
 from langchain_core.messages import (
     AIMessage,
     AnyMessage,
+    HumanMessage,
     MessageLikeRepresentation,
     RemoveMessage,
     SystemMessage,
@@ -163,6 +164,7 @@ def _preprocess_messages(
     idx = max(0, total_summarized_messages - 1)
     # map tool call IDs to their corresponding tool messages
     tool_call_id_to_tool_message: dict[str, ToolMessage] = {}
+    last_human_idx = None
     should_summarize = False
     n_tokens_to_summarize = 0
     for i in range(total_summarized_messages, len(messages)):
@@ -178,6 +180,8 @@ def _preprocess_messages(
         # Store tool messages by their tool_call_id for later reference
         if isinstance(message, ToolMessage) and message.tool_call_id:
             tool_call_id_to_tool_message[message.tool_call_id] = message
+        elif isinstance(message, HumanMessage):
+            last_human_idx = i
 
         n_tokens += token_counter([message])
 
@@ -195,6 +199,15 @@ def _preprocess_messages(
     # Note: we don't return here since we might still need to include the existing summary
     if not should_summarize:
         messages_to_summarize = []
+    elif (
+        isinstance(messages[-1], ToolMessage)
+        and last_human_idx is not None
+        and last_human_idx <= idx
+        and token_counter(messages[last_human_idx:]) <= max_remaining_tokens
+    ):
+        # The model still needs to answer the request that triggered these tools.
+        messages_to_summarize = messages[total_summarized_messages:last_human_idx]
+        n_tokens_to_summarize = token_counter(messages_to_summarize)
     else:
         messages_to_summarize = messages[total_summarized_messages : idx + 1]
 
@@ -370,6 +383,8 @@ def summarize_messages(
 
                 If the last message within `max_tokens_before_summary` is an AI message with tool calls,
                 all of the subsequent, corresponding tool messages will be summarized as well.
+                If the conversation ends with a tool result, the latest human message and its
+                tool exchange are kept together when they fit alongside the summary and system message.
 
             !!! Note
 
@@ -531,6 +546,8 @@ async def asummarize_messages(
 
                 If the last message within `max_tokens_before_summary` is an AI message with tool calls,
                 all of the subsequent, corresponding tool messages will be summarized as well.
+                If the conversation ends with a tool result, the latest human message and its
+                tool exchange are kept together when they fit alongside the summary and system message.
 
             !!! Note
 
@@ -692,6 +709,8 @@ class SummarizationNode(RunnableCallable):
 
                     If the last message within `max_tokens_before_summary` is an AI message with tool calls,
                     all of the subsequent, corresponding tool messages will be summarized as well.
+                    If the conversation ends with a tool result, the latest human message and its
+                    tool exchange are kept together when they fit alongside the summary and system message.
 
                 !!! Note
 
