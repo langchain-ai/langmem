@@ -113,6 +113,11 @@ Your responses should reflect deep expertise while remaining accessible and enga
 
 The "prompt_memory" optimizer calls an LLM with a simple metaprompt to infer updates in a single step.
 
+Choose a model with native JSON schema support for this strategy. For example,
+on Amazon Bedrock, Claude Haiku 4.5 supports structured output through
+Converse. Nova Lite v1 supports tool calls but rejects the `outputConfig`
+field this strategy needs.
+
 ```python
 optimizer = create_prompt_optimizer(
     "anthropic:claude-3-5-sonnet-latest",
