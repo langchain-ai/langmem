@@ -17,7 +17,14 @@ from typing import Any, List, Optional, Tuple, Union
 
 import langsmith as ls
 from langchain_core.runnables import Runnable, RunnableConfig
+from pydantic import TypeAdapter
 from typing_extensions import TypedDict
+
+
+def _prompt_memory_model(model: Any) -> Runnable[str, GeneralResponse]:
+    # Bedrock Converse accepts a JSON schema dictionary but rejects TypedDict classes.
+    schema = TypeAdapter(GeneralResponse).json_schema()
+    return model.with_structured_output(schema, method="json_schema")
 
 
 class SingleMemoryInput(TypedDict, total=False):
@@ -51,8 +58,7 @@ class PromptMemory(Runnable[SingleMemoryInput, str]):
         elif isinstance(model, str):
             model = init_chat_model(model, temperature=0)
 
-        # Extend it to produce structured output
-        self.model = model.with_structured_output(GeneralResponse, method="json_schema")
+        self.model = _prompt_memory_model(model)
 
     def invoke(
         self,
@@ -63,7 +69,7 @@ class PromptMemory(Runnable[SingleMemoryInput, str]):
         """
         Synchronous reflection method.
         """
-        with ls.trace(name="prompt_memory_reflect", inputs=input):
+        with ls.trace(name="prompt_memory_reflect", inputs=dict(input)):
             # Grab the fields from 'input'
             messages = input["messages"]
             current_prompt = input.get("current_prompt", "")
@@ -81,9 +87,7 @@ class PromptMemory(Runnable[SingleMemoryInput, str]):
 
             # Invoke model synchronously
             _output = self.model.invoke(prompt_str)
-            new_prompt = _output.new_prompt  # from the GeneralResponse schema
-
-            return new_prompt
+            return _output["new_prompt"]
 
     async def ainvoke(
         self,
@@ -94,7 +98,7 @@ class PromptMemory(Runnable[SingleMemoryInput, str]):
         """
         Async reflection method.
         """
-        async with ls.trace(name="prompt_memory_reflect", inputs=input):
+        async with ls.trace(name="prompt_memory_reflect", inputs=dict(input)):
             messages = input["messages"]
             current_prompt = input.get("current_prompt", "")
             feedback = input.get("feedback", "")
@@ -109,7 +113,7 @@ class PromptMemory(Runnable[SingleMemoryInput, str]):
             )
 
             _output = await self.model.ainvoke(prompt_str)
-            return _output.new_prompt
+            return _output["new_prompt"]
 
     async def __call__(
         self,
@@ -159,7 +163,7 @@ class PromptMemoryMultiple(Runnable[MultipleMemoryInput, str]):
         elif isinstance(model, str):
             model = init_chat_model(model, temperature=0)
 
-        self.model = model.with_structured_output(GeneralResponse, method="json_schema")
+        self.model = _prompt_memory_model(model)
 
     @staticmethod
     def _get_data(trajectories: Union[str, List[Tuple[Any, str]]]) -> str:
@@ -190,7 +194,7 @@ class PromptMemoryMultiple(Runnable[MultipleMemoryInput, str]):
         """
         Sync reflection over multiple trajectories.
         """
-        with ls.trace(name="prompt_memory_multiple_reflect", inputs=input):
+        with ls.trace(name="prompt_memory_multiple_reflect", inputs=dict(input)):
             trajectories = input["trajectories"]
             prompt_data = input["prompt"]  # same shape as old 'Prompt'
             prompt_str = (
@@ -222,7 +226,7 @@ class PromptMemoryMultiple(Runnable[MultipleMemoryInput, str]):
         """
         Async reflection over multiple trajectories.
         """
-        async with ls.trace(name="prompt_memory_multiple_reflect", inputs=input):
+        async with ls.trace(name="prompt_memory_multiple_reflect", inputs=dict(input)):
             trajectories = input["trajectories"]
             prompt_data = input["prompt"]  # same shape as old 'Prompt'
             prompt_str = (
