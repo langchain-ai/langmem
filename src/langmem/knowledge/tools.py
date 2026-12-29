@@ -498,9 +498,11 @@ def _get_store(initial_store: BaseStore | None = None) -> BaseStore:
 
 
 def _ensure_json_serializable(content: typing.Any) -> typing.Any:
-    # Right now just support primitives and pydantic models
-    if isinstance(content, (str, int, float, bool, dict, list)):
-        return content
+    # Tool validation can build Pydantic models inside a collection schema.
+    if isinstance(content, dict):
+        return {key: _ensure_json_serializable(value) for key, value in content.items()}
+    if isinstance(content, list):
+        return [_ensure_json_serializable(item) for item in content]
     if hasattr(content, "model_dump"):
         try:
             return content.model_dump(mode="json")
