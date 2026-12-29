@@ -254,9 +254,7 @@ class MetaPromptOptimizer(Runnable[prompt_types.OptimizerInput, str]):
         any_chain = create_extractor(
             model, tools=[self.think, self.critique, schema_tool], tool_choice="any"
         )
-        final_chain = create_extractor(
-            model, tools=[schema_tool], tool_choice="OptimizedPromptOutput"
-        )
+        final_chain = create_extractor(model, tools=[schema_tool], tool_choice="any")
         return any_chain, final_chain
 
 

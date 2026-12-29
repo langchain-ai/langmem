@@ -160,7 +160,7 @@ class GradientPromptOptimizer(Runnable[GradientOptimizerInput, str]):
         self.final_chain = create_extractor(
             model,
             tools=[recommend],
-            tool_choice="recommend",
+            tool_choice="any",
         )
 
     async def _areact_agent(self, inputs: str) -> Any:
@@ -256,7 +256,7 @@ class GradientPromptOptimizer(Runnable[GradientOptimizerInput, str]):
         extractor = create_extractor(
             self.model,
             tools=[schema],
-            tool_choice="OptimizedPromptOutput",
+            tool_choice="any",
         )
         prompt_input = self._config["metaprompt"].format(
             current_prompt=current_prompt,
@@ -279,7 +279,7 @@ class GradientPromptOptimizer(Runnable[GradientOptimizerInput, str]):
         extractor = create_extractor(
             self.model,
             tools=[schema],
-            tool_choice="OptimizedPromptOutput",
+            tool_choice="any",
         )
         prompt_input = self._config["metaprompt"].format(
             current_prompt=current_prompt,
