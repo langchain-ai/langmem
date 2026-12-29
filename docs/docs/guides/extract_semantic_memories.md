@@ -379,6 +379,8 @@ print(store.search(("memories",)))
 
 This approach is also compatible with the [ReflectionExecutor](../reference/utils.md#langmem.ReflectionExecutor) to defer & deduplicate memory processing.
 
+For an example using AWS credentials and a Bedrock inference profile, see [Amazon Bedrock](amazon_bedrock.md).
+
 ## When to Use Semantic Memories
 
 Semantic memories help agents learn from conversations. They extract and store meaningful information that might be useful in future interactions. For example, when discussing a project, the agent might remember technical requirements, team structure, or key decisions - anything that could provide helpful context later.

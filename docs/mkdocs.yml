@@ -99,6 +99,7 @@ nav:
   - How-to Guides 🔨:
       - Defer Background Memory Processing: guides/delayed_processing.md
       - Manage a Semantic Memory Collection: guides/extract_semantic_memories.md
+      - Use Amazon Bedrock: guides/amazon_bedrock.md
       - Manage User Profiles: guides/manage_user_profile.md
       - Manage Episodic Memories: guides/extract_episodic_memories.md
       - Use Memory Tools: guides/memory_tools.md
