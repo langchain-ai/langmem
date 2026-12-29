@@ -21,7 +21,11 @@ This lets your agents continuously improve, personalize their responses, and mai
 pip install -U langmem
 ```
 
-Configure your environment with an API key for your favorite LLM provider:
+For Amazon Bedrock, install `pip install -U "langmem[aws]"` and follow the
+[Bedrock examples](https://langchain-ai.github.io/langmem/guides/amazon_bedrock/).
+The default installation keeps the AWS SDK optional.
+
+For providers that use an API key, configure your environment:
 
 ```bash
 export ANTHROPIC_API_KEY="sk-..."  # Or another supported LLM provider
